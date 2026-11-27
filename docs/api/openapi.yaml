@@ -1,0 +1,424 @@
+openapi: 3.1.0
+info:
+  title: Veylora RESTful API
+  version: 1.0.0
+  description: >-
+    Spesifikasi RESTful API v1 untuk proyek Veylora (Praktikum PAW Modul 8)
+    menggunakan Next.js App Router Route Handlers, Prisma ORM, validasi Zod v4,
+    dan respons galat Problem Details (RFC 9457).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /api/v1
+    description: Server lokal Next.js App Router (/api/v1)
+security: []
+tags:
+  - name: Users
+    description: Operasi manajemen pengguna (User) dan relasi pengaturannya (UserSettings).
+paths:
+  /users:
+    get:
+      tags:
+        - Users
+      summary: Mengambil daftar pengguna
+      description: >-
+        Mengambil daftar pengguna dengan paginasi, pencarian kata kunci pada
+        username atau displayName, serta filter status notifikasi.
+      operationId: listUsers
+      parameters:
+        - name: page
+          in: query
+          description: Nomor halaman (bilangan bulat minimal 1).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Jumlah data per halaman (bilangan bulat 1 sampai 50).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: search
+          in: query
+          description: Kata kunci pencarian pada username atau displayName (maksimal 100 karakter).
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: notifications
+          in: query
+          description: Filter status notifikasi pengguna (diproses oleh z.stringbool()).
+          required: false
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+              - "1"
+              - "0"
+      responses:
+        "200":
+          $ref: "#/components/responses/UserListResponse"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+    post:
+      tags:
+        - Users
+      summary: Membuat pengguna baru beserta pengaturan
+      description: >-
+        Membuat entitas User baru beserta relasi UserSettings dalam satu
+        operasi, mengembalikan 201 Created dan header Location.
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          $ref: "#/components/responses/UserCreatedResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+  /users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UserIdParam"
+    get:
+      tags:
+        - Users
+      summary: Mengambil detail pengguna berdasarkan ID
+      description: Mengembalikan detail satu pengguna beserta relasi pengaturannya tanpa passwordHash.
+      operationId: getUserById
+      responses:
+        "200":
+          $ref: "#/components/responses/UserDetailResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+    patch:
+      tags:
+        - Users
+      summary: Memperbarui sebagian data pengguna dan pengaturan
+      description: >-
+        Memperbarui sebagian field User dan/atau UserSettings. Minimal satu
+        field wajib diisi pada body permintaan.
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/UserDetailResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+    delete:
+      tags:
+        - Users
+      summary: Menghapus pengguna berdasarkan ID
+      description: >-
+        Menghapus entitas User berdasarkan ID. Mengembalikan 204 No Content
+        tanpa body jika berhasil, atau 409 Conflict jika masih terikat relasi.
+      operationId: deleteUser
+      responses:
+        "204":
+          description: Pengguna berhasil dihapus tanpa body respons.
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+  /users/{id}/settings:
+    parameters:
+      - $ref: "#/components/parameters/UserIdParam"
+    get:
+      tags:
+        - Users
+      summary: Mengambil pengaturan milik pengguna
+      description: Mengambil resource berelasi UserSettings untuk satu pengguna berdasarkan ID pengguna.
+      operationId: getUserSettings
+      responses:
+        "200":
+          $ref: "#/components/responses/UserSettingsDetailResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+components:
+  parameters:
+    UserIdParam:
+      name: id
+      in: path
+      required: true
+      description: ID unik pengguna (String CUID pada Prisma).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+        pattern: "^[a-zA-Z0-9_-]+$"
+  schemas:
+    UserSettingsSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - displayName
+        - notifications
+      properties:
+        id:
+          type: string
+        displayName:
+          type:
+            - string
+            - "null"
+        notifications:
+          type: boolean
+    UserSettingsDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - displayName
+        - notifications
+        - userId
+      properties:
+        id:
+          type: string
+        displayName:
+          type:
+            - string
+            - "null"
+        notifications:
+          type: boolean
+        userId:
+          type: string
+    User:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - createdAt
+        - updatedAt
+        - settings
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        settings:
+          oneOf:
+            - $ref: "#/components/schemas/UserSettingsSummary"
+            - type: "null"
+    PaginationMeta:
+      type: object
+      additionalProperties: false
+      required:
+        - page
+        - limit
+        - total
+        - totalPages
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+    CreateUserRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: "^[a-zA-Z0-9_]+$"
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 50
+        notifications:
+          type: boolean
+          default: false
+    UpdateUserRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: "^[a-zA-Z0-9_]+$"
+        displayName:
+          type:
+            - string
+            - "null"
+          maxLength: 50
+        notifications:
+          type: boolean
+    ProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - title
+        - status
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+  responses:
+    UserListResponse:
+      description: Daftar pengguna berhasil diambil.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+              - meta
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+              meta:
+                $ref: "#/components/schemas/PaginationMeta"
+    UserDetailResponse:
+      description: Detail pengguna berhasil diambil atau diperbarui.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: "#/components/schemas/User"
+    UserCreatedResponse:
+      description: Pengguna baru berhasil dibuat.
+      headers:
+        Location:
+          description: URI resource pengguna yang baru dibuat.
+          schema:
+            type: string
+            example: /api/v1/users/cmwyra0a20002zwphdgvmxhlz
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: "#/components/schemas/User"
+    UserSettingsDetailResponse:
+      description: Pengaturan pengguna berhasil diambil.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: "#/components/schemas/UserSettingsDetail"
+    BadRequestProblem:
+      description: Body permintaan bukan JSON yang valid (400 Bad Request).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ValidationProblem:
+      description: Validasi query, parameter path, atau body gagal (422 Unprocessable Content).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    NotFoundProblem:
+      description: Resource tidak ditemukan (404 Not Found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ConflictProblem:
+      description: Terjadi konflik data unik atau relasi (409 Conflict).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    InternalServerProblem:
+      description: Terjadi kesalahan internal pada server (500 Internal Server Error).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
