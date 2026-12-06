@@ -24,9 +24,9 @@ children,
 children: React.ReactNode;
 }>) {
 return (
-<html
-lang="id"
-className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
-> <body className="min-h-full">{children}</body> </html>
+      <html
+        lang="id"
+        className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      ><body className="min-h-full">{children}</body></html>
 );
 }

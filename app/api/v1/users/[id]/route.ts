@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { Prisma } from "@/lib/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import {
@@ -129,6 +130,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       select: userSafeSelect,
     });
 
+    revalidateTag("users", "max");
+
     return NextResponse.json({ data: updatedUser }, { status: 200 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -170,6 +173,8 @@ export async function DELETE(_request: Request, context: RouteContext) {
     await prisma.user.delete({
       where: { id: parsedId.id },
     });
+
+    revalidateTag("users", "max");
 
     return new NextResponse(null, { status: 204 });
   } catch (error) {

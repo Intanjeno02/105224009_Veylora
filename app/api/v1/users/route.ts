@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { hash } from "bcryptjs";
 import { Prisma } from "@/lib/generated/prisma/client";
 import prisma from "@/lib/prisma";
@@ -164,6 +165,8 @@ export async function POST(request: Request) {
       },
       select: userSafeSelect,
     });
+
+    revalidateTag("users", "max");
 
     return NextResponse.json(
       { data: createdUser },

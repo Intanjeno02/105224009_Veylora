@@ -16,7 +16,23 @@ security: []
 tags:
   - name: Users
     description: Operasi manajemen pengguna (User) dan relasi pengaturannya (UserSettings).
+  - name: Cuaca
+    description: Konsumsi layanan eksternal cuaca (Open-Meteo).
 paths:
+  /cuaca:
+    get:
+      tags:
+        - Cuaca
+      summary: Mengambil data cuaca terkini
+      description: >-
+        Mengambil suhu terkini (suhuC) dan waktu pengukuran (waktu) dari
+        layanan eksternal Open-Meteo tanpa cache (Cache-Control: no-store).
+      operationId: ambilCuaca
+      responses:
+        "200":
+          $ref: "#/components/responses/CuacaResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableProblem"
   /users:
     get:
       tags:
@@ -336,6 +352,19 @@ components:
             type: array
             items:
               type: string
+    Cuaca:
+      type: object
+      additionalProperties: false
+      required:
+        - suhuC
+        - waktu
+      properties:
+        suhuC:
+          type: number
+          example: 31.2
+        waktu:
+          type: string
+          example: "2026-10-16T15:30"
   responses:
     UserListResponse:
       description: Daftar pengguna berhasil diambil.
@@ -418,6 +447,18 @@ components:
             $ref: "#/components/schemas/ProblemDetails"
     InternalServerProblem:
       description: Terjadi kesalahan internal pada server (500 Internal Server Error).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    CuacaResponse:
+      description: Data cuaca terkini berhasil diambil.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Cuaca"
+    ServiceUnavailableProblem:
+      description: Layanan eksternal cuaca tidak dapat dihubungi (503 Service Unavailable).
       content:
         application/problem+json:
           schema:
