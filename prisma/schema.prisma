@@ -8,20 +8,90 @@ datasource db {
 }
 
 model User {
-  id           String       @id @default(cuid())
-  username     String       @unique
-  passwordHash String
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id            String        @id @default(cuid())
+  username      String        @unique @default(cuid())
+  passwordHash  String        @default("")
+  name          String        @default("")
+  email         String?       @unique
+  emailVerified Boolean       @default(false)
+  image         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
-  settings     UserSettings?
+  settings      UserSettings?
+  sessions      Session[]
+  accounts      Account[]
+  vaultItems    VaultItem[]
 }
 
 model UserSettings {
-  id            String   @id @default(cuid())
+  id            String  @id @default(cuid())
   displayName   String?
-  notifications Boolean  @default(false)
-  userId        String   @unique
+  notifications Boolean @default(false)
+  userId        String  @unique
 
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model VaultItem {
+  id                String   @id @default(cuid())
+  name              String
+  username          String
+  email             String?
+  url               String
+  category          String   @default("Lainnya")
+  encryptedPassword String   @default("")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  pemilikId         String?
+  pemilik           User?    @relation(fields: [pemilikId], references: [id], onDelete: Cascade)
+
+  @@index([pemilikId])
 }
