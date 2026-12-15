@@ -1,0 +1,20 @@
+# Bukti Mitigasi A05 (SQL Injection & Stored XSS)
+Tanggal : 2026-12-15
+Branch  : praktikum-pemweb
+Endpoint: GET /api/v1/items?q=...
+
+## Hasil Uji Otomatis (tests/api/item-a05.test.ts)
+- Permintaan tanpa sesi -> HTTP 401 Unauthorized.
+- Input karakter SQL khusus ("%' OR 1=1-- ") -> diteruskan sebagai parameter aman
+  contains: "%' OR 1=1--", mode: "insensitive" pada prisma.vaultItem.findMany dengan
+  pemilikId terkunci dan take: 50 -> respons HTTP 200 OK dengan { "data": [] }.
+- Input q > 50 karakter -> ditolak Zod dengan HTTP 422 Unprocessable Content.
+
+## Verifikasi Statis (git grep)
+Perintah: git grep -n "dangerouslySetInnerHTML\|queryRawUnsafe"
+Hasil   : (kosong / 0 kecocokan, exit code 1)
+
+## Ringkasan Keluaran Vitest
+✓ tests/api/item-a05.test.ts (3 tests) 29ms
+Test Files  1 passed (1)
+     Tests  3 passed (3)

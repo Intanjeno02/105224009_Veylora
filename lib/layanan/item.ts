@@ -36,6 +36,29 @@ export async function daftarItemMilik(p: PenggunaSesi) {
 }
 
 /**
+ * Pencarian aman VaultItem milik pengguna aktif menggunakan query builder Prisma
+ * (terparameterisasi otomatis, bebas SQL Injection, dan terkunci pada pemilikId).
+ */
+export async function cariItemMilik(p: PenggunaSesi, q: string) {
+  return prisma.vaultItem.findMany({
+    where: {
+      pemilikId: p.id,
+      ...(q
+        ? {
+            name: {
+              contains: q,
+              mode: "insensitive",
+            },
+          }
+        : {}),
+    },
+    select: vaultItemSafeSelect,
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+}
+
+/**
  * Menghapus satu VaultItem secara atomik hanya jika id dan pemilikId cocok dengan pengguna aktif.
  */
 export async function hapusItemMilik(
