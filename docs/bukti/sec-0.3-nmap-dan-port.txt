@@ -1,0 +1,23 @@
+# Bukti Audit Port & Panduan Uji nmap (sec-0.3)
+Waktu Audit (UTC) : 2026-12-18T05:29:00Z
+Target            : Host lokal Windows / Topologi Docker Segmentasi Veylora
+
+## 1. Kondisi Audit Port Sebelum Hardening (Get-NetTCPConnection)
+- Port 3000 (Next.js)     : TIDAK TERBUKA (tidak ada listener eksternal)
+- Port 5432 (PostgreSQL)  : Listen pada 0.0.0.0:5432 & :::5432 (bawaan installer lokal)
+
+## 2. Mitigasi yang Diterapkan (Sesudah Hardening)
+- Segmentasi Docker (infra/docker-compose.security.yml):
+  * public_net   : hanya Nginx (port 80/443)
+  * internal_net : internal: true — Next.js (3000) & PostgreSQL (5432) tanpa host port mapping
+- Firewall Host:
+  * Linux (infra/firewall/firewall-rules.sh)        : ufw deny 3000/tcp & ufw deny 5432/tcp
+  * Windows (infra/firewall/windows-firewall.ps1)   : Inbound Block TCP 3000 & 5432
+- TLS Reverse Proxy (infra/nginx/default.conf)      : ssl_protocols TLSv1.2 TLSv1.3; (tanpa TLS 1.0/1.1)
+
+## 3. Perintah Verifikasi nmap & TLS (Siap Dijalankan Saat Demonstrasi)
+# Cek port dari laptop/jaringan lokal (pastikan 3000 & 5432 filtered/closed):
+nmap -Pn -p 80,443,3000,5432 <IP_TARGET_ATAU_LOCALHOST>
+
+# Cek versi TLS yang aktif (pastikan hanya TLSv1.2 dan TLSv1.3):
+nmap --script ssl-enum-ciphers -p 443 <IP_TARGET_ATAU_LOCALHOST>

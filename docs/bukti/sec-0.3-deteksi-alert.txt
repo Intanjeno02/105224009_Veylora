@@ -1,0 +1,16 @@
+# Bukti Simulasi Deteksi Insiden & Tuning Aturan (sec-0.3)
+Waktu Eksekusi (UTC) : 2026-12-18T05:31:30.184Z
+Sumber Log Terpusat  : .lab/security-events.jsonl (15 entri JSONL tersinkron UTC)
+
+## 1. Hasil Deteksi SEBELUM Tuning (ambangBruteForce = 2)
+Total Peringatan: 4 (3 True Positive, 1 False Positive pada 198.51.100.10)
+- [RULE-01] (HIGH) Deteksi Brute-Force / Credential Stuffing | aktor=198.51.100.42 | jumlah=6 | rute=POST /masuk
+- [RULE-01] (HIGH) Deteksi Brute-Force / Credential Stuffing | aktor=198.51.100.10 | jumlah=2 | rute=POST /masuk
+- [RULE-02] (HIGH) Deteksi Probing IDOR / Eskalasi Peran RBAC | aktor=u-budi-demo | jumlah=4 | rute=PATCH /api/v1/items/[id], DELETE /api/v1/items/[id], GET /api/v1/audit/ringkasan
+- [RULE-03] (CRITICAL) Deteksi Probing SQL Injection / SSRF | aktor=203.0.113.88 | jumlah=3 | rute=POST /api/v1/check-url, PATCH /api/v1/items/[id]
+
+## 2. Hasil Deteksi SESUDAH Tuning (ambangBruteForce = 5)
+Total Peringatan: 3 (3 True Positive, 0 False Positive)
+- [RULE-01] (HIGH) Deteksi Brute-Force / Credential Stuffing | aktor=198.51.100.42 | jumlah=6 | rute=POST /masuk
+- [RULE-02] (HIGH) Deteksi Probing IDOR / Eskalasi Peran RBAC | aktor=u-budi-demo | jumlah=4 | rute=PATCH /api/v1/items/[id], DELETE /api/v1/items/[id], GET /api/v1/audit/ringkasan
+- [RULE-03] (CRITICAL) Deteksi Probing SQL Injection / SSRF | aktor=203.0.113.88 | jumlah=3 | rute=POST /api/v1/check-url, PATCH /api/v1/items/[id]

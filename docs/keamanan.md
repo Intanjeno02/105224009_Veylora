@@ -85,4 +85,8 @@ Seluruh pengujian dijalankan pada basis data uji terpisah (`produk_test`) menggu
 1. **Enkripsi Kredensial End-to-End (Client-Side Vault)**: Data akun pada halaman `/vault` saat ini masih disimpan pada `localStorage` perangkat pengguna tanpa enkripsi kunci turunan (*master passphrase* + Web Crypto AES-GCM / Argon2). Risiko residual: bila perangkat fisik/browser terkompromi XSS pihak ketiga, data `localStorage` dapat dibaca. Solusi lanjutan akan diintegrasikan bersama mata kuliah **Kriptografi**.
 2. **Audit Log Persisten**: `catatKejadian()` saat ini menulis log terstruktur ke *stdout/stderr* server. Pada Final Project perlu diteruskan ke tabel audit terpisah atau layanan SIEM/log terpusat dengan retensi dan proteksi integritas (*append-only*).
 3. **Intelijen Ancaman URL Lanjutan**: Verifikasi domain melalui Cloudflare DoH memastikan status resolusi DNS & DNSSEC secara *real-time*, namun belum menggantikan basis data reputasi phishing penuh (seperti Safe Browsing / URLhaus ber-API key).
-4. **Security Headers HTTP & CSP**: Header keamanan tambahan (`Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy`, `Strict-Transport-Security`) akan diperkuat pada tahap pengerasan produksi (`sec-0.3` & Final Project).
+## 6. Dokumentasi Lanjutan Keamanan Jaringan, Data & Respons Insiden (`sec-0.3`)
+
+- **Bagian A — Keamanan Jaringan & Data**: [docs/keamanan/sec-0.3-jaringan-dan-data.md](keamanan/sec-0.3-jaringan-dan-data.md) (firewall, segmentasi Docker, TLS 1.2/1.3, audit `gitleaks`/`nmap`, klasifikasi data, uji backup-restore nyata, dan analisis risiko sebelum–sesudah).
+- **Bagian B — Deteksi dan Respons Insiden**: [docs/keamanan/sec-0.3-deteksi-dan-respons.md](keamanan/sec-0.3-deteksi-dan-respons.md) (logging terpusat UTC, 3 aturan deteksi + skrip demo ulang, analisis TP/FP & tuning, Playbook IR, serta simulasi insiden & evaluasi RTO/RPO).
+

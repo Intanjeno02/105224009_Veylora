@@ -23,6 +23,7 @@
 - **Dokumentasi Kontrak & Keamanan**:
   - Spesifikasi OpenAPI 3.1: `docs/api/openapi.yaml` (tervalidasi `@redocly/cli lint`).
   - Dokumentasi Keamanan & OWASP Top 10:2025: `docs/keamanan.md`.
+  - Keamanan Jaringan, Data, Backup & Respons Insiden (`sec-0.3`): `docs/keamanan/sec-0.3-jaringan-dan-data.md`, `docs/keamanan/sec-0.3-deteksi-dan-respons.md`, `infra/`, `scripts/uji-backup-restore.ps1`, dan `scripts/demo-deteksi-insiden.ts`.
 
 ---
 

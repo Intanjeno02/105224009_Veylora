@@ -1,0 +1,18 @@
+# Bukti Audit Secrets Riwayat Penuh Repository (sec-0.3)
+Waktu Audit (UTC) : 2026-12-18T05:29:00Z
+Repository        : 105224009_Veylora (branch praktikum-pemweb / feat/sec-0.3)
+
+## 1. Pemeriksaan Riwayat Penuh Git
+- Berkas .env / .env.local / .env.test dalam seluruh riwayat commit : NONE (0)
+- Kunci privat ("BEGIN PRIVATE KEY") dalam seluruh riwayat commit   : NONE (0)
+- Pola .gitignore aktif                                             : .env*, !.env.example, .lab/
+- Isi .env.example                                                  : hanya nama kunci (0 nilai rahasia)
+
+## 2. Perintah Verifikasi Gitleaks (Siap Dijalankan Saat Demonstrasi)
+# Opsi A (via Docker, tanpa instalasi gitleaks lokal):
+docker run --rm -v "${PWD}:/repo" zricethezav/gitleaks:latest detect --source=/repo --log-opts="--all" --verbose
+
+# Opsi B (bila gitleaks terpasang di PATH):
+gitleaks detect --source=. --log-opts="--all" --verbose
+
+Target hasil yang diharapkan: "no leaks found" (exit code 0).

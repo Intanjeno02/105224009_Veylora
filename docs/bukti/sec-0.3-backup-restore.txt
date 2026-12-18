@@ -1,0 +1,14 @@
+﻿# Bukti Uji Backup & Pemulihan Database (sec-0.3)
+Waktu Uji (UTC)       : 2026-12-18T05:29:42Z
+Target Database       : produk_test (PostgreSQL 18, basis data uji terpisah)
+Alat                  : pg_dump & psql (PostgreSQL 18)
+
+## Hasil Pengukuran Nyata
+- Jumlah tabel publik sebelum backup : 7
+- Jumlah baris tabel User sebelum    : 1
+- Ukuran berkas backup (.sql)        : 12022 byte
+- Durasi backup (pg_dump)            : 585 ms (0.586 detik)
+- Durasi pemulihan / restore (psql)  : 336 ms (0.336 detik)
+- Jumlah tabel publik pasca-restore  : 7
+- Jumlah baris tabel User pasca      : 1
+- Status Verifikasi Integritas       : LULUS (100% cocok)
