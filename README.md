@@ -40,3 +40,8 @@ Server Component digunakan pada bagian yang tidak memerlukan interaksi langsung 
 Dengan pembagian ini, penggunaan fitur interaktif dapat difokuskan pada bagian yang membutuhkannya, sementara komponen dasar aplikasi tetap menggunakan Server Component jika sesuai.
 
 Perlu diperhatikan bahwa Client Component tidak berarti seluruh proses rendering hanya dilakukan di browser. Next.js tetap dapat melakukan pre-rendering HTML di server, sedangkan fitur interaktifnya berjalan di sisi klien.
+
+## Autentikasi (Modul 10)
+
+Proyek Veylora menggunakan **`better-auth` versi `1.7.30`** dengan adapter Prisma PostgreSQL (`prismaAdapter`), autentikasi `emailAndPassword` (`minPasswordLength: 8`, `maxPasswordLength: 128`) tanpa peran admin, `rateLimit` bawaan, sesi tersimpan di basis data, dan plugin `nextCookies()` yang disesuaikan dengan standar **NIST SP 800-63B**.
+

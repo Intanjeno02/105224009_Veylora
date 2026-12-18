@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -7,7 +8,7 @@ id: string;
 }>;
 };
 
-export default async function DynamicRouteDetailPage({
+async function DynamicRouteDetailContent({
 params,
 }: DynamicRouteDetailPageProps) {
 const { id } = await params;
@@ -20,6 +21,22 @@ if (!isValidId) {
 notFound();
 }
 
+return (
+  <div className="mt-7 rounded-2xl border border-white/10 bg-[#090811]/60 p-5 backdrop-blur-sm">
+    <p className="text-sm font-medium text-slate-400">
+      ID yang diterima
+    </p>
+
+    <p className="mt-2 break-all font-mono text-xl font-semibold text-violet-200">
+      {id}
+    </p>
+  </div>
+);
+}
+
+export default function DynamicRouteDetailPage({
+params,
+}: DynamicRouteDetailPageProps) {
 return ( <main className="relative isolate min-h-screen overflow-hidden bg-[#08070d] px-4 py-10 text-white sm:px-6">
 {/* Background dekoratif */} <div
      aria-hidden="true"
@@ -61,15 +78,15 @@ return ( <main className="relative isolate min-h-screen overflow-hidden bg-[#080
           segmen dinamis [id].
         </p>
 
-        <div className="mt-7 rounded-2xl border border-white/10 bg-[#090811]/60 p-5 backdrop-blur-sm">
-          <p className="text-sm font-medium text-slate-400">
-            ID yang diterima
-          </p>
-
-          <p className="mt-2 break-all font-mono text-xl font-semibold text-violet-200">
-            {id}
-          </p>
-        </div>
+        <Suspense
+          fallback={
+            <div className="mt-7 rounded-2xl border border-white/10 bg-[#090811]/60 p-5 text-sm text-slate-400 backdrop-blur-sm">
+              Memuat ID parameter...
+            </div>
+          }
+        >
+          <DynamicRouteDetailContent params={params} />
+        </Suspense>
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Link

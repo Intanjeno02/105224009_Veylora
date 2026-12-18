@@ -1,0 +1,17 @@
+# Bukti Mitigasi A01 (Broken Access Control — Strict Ownership IDOR)
+Tanggal : 2026-12-15
+Branch  : praktikum-pemweb
+Endpoint: PATCH /api/v1/items/[id] & DELETE /api/v1/items/[id]
+
+## Hasil Uji Otomatis (tests/api/item-idor.test.ts)
+- Tamu (tanpa sesi) -> HTTP 401 Unauthorized (application/problem+json), updateMany tidak dipanggil.
+- Budi (u-budi) mengubah item milik Ani (id: "1") -> HTTP 404 Not Found (application/problem+json),
+  prisma.vaultItem.updateMany dipanggil dengan where: { id: "1", pemilikId: "u-budi" },
+  catatKejadian("akses_ditolak", { userId: "u-budi", itemId: "1", rute: "PATCH /api/v1/items/[id]" }) terpanggil.
+- Pemilik sah (u-ani) mengubah item miliknya -> HTTP 200 OK, revalidateTag("items", "max") terpanggil.
+- Payload mengandung field terlarang (pemilikId / role) -> HTTP 422 Unprocessable Content (z.strictObject).
+
+## Ringkasan Keluaran Vitest
+✓ tests/api/item-idor.test.ts (4 tests) 22ms
+Test Files  1 passed (1)
+     Tests  4 passed (4)

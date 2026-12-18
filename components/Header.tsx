@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import TombolKeluar from "@/components/TombolKeluar";
 
 export default function Header() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -58,6 +59,8 @@ export default function Header() {
             <p className="text-sm font-semibold text-purple-950">Intan</p>
             <p className="text-xs text-emerald-700 font-medium">Asisten Keamanan</p>
           </div>
+
+          <TombolKeluar />
         </div>
       </div>
     </header>
