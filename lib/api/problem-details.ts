@@ -74,6 +74,38 @@ export function validationProblem(
 }
 
 /**
+ * Respons 401 Unauthorized saat permintaan tidak memiliki sesi autentikasi valid.
+ */
+export function unauthorizedProblem(
+  detail = "Autentikasi diperlukan untuk mengakses resource ini.",
+  instance?: string
+): NextResponse<ProblemDetails> {
+  return problemResponse({
+    type: "https://veylora.local/problems/unauthorized",
+    title: "Unauthorized",
+    status: 401,
+    detail,
+    ...(instance ? { instance } : {}),
+  });
+}
+
+/**
+ * Respons 403 Forbidden saat peran pengguna tidak memiliki izin akses.
+ */
+export function forbiddenProblem(
+  detail = "Anda tidak memiliki izin untuk mengakses resource ini.",
+  instance?: string
+): NextResponse<ProblemDetails> {
+  return problemResponse({
+    type: "https://veylora.local/problems/forbidden",
+    title: "Forbidden",
+    status: 403,
+    detail,
+    ...(instance ? { instance } : {}),
+  });
+}
+
+/**
  * Respons 404 Not Found saat resource tidak ditemukan.
  */
 export function notFoundProblem(

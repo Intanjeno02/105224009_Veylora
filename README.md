@@ -1,47 +1,74 @@
-## Pembagian Server Components dan Client Components
+# Veylora — Personal Security Assistant (`v0.3`)
 
-Pada Next.js App Router, komponen secara default menggunakan Server Components, kecuali jika ditandai dengan direktif `"use client"`. Pemilihan jenis komponen disesuaikan dengan kebutuhan setiap bagian aplikasi.
+**Veylora** adalah aplikasi web asisten keamanan digital pribadi berbasis **Next.js 16 (App Router)**, **Prisma 7**, **PostgreSQL**, **Zod v4**, dan **Better Auth 1.7.30**.
 
-### 1. Server Components
+---
 
-Server Components digunakan untuk komponen yang tidak memerlukan interaksi langsung dari pengguna melalui browser, seperti pengaturan struktur dasar halaman.
+## Perkembangan Fitur Milestone 3 (`v0.3`)
 
-Dalam proyek Veylora, `app/layout.tsx` menggunakan Server Component karena tidak memiliki direktif `"use client"` dan tidak menggunakan hook interaktif. Komponen ini mengatur elemen HTML utama, font, metadata, serta CSS global aplikasi.
+- **RESTful API v1 (`/api/v1`) dengan Standar Error RFC 9457 (`application/problem+json`)**:
+  - `GET / POST /api/v1/users`, `GET / PATCH / DELETE /api/v1/users/[id]`, `GET /api/v1/users/[id]/settings`
+  - `GET /api/v1/items?q=...` (pencarian aman terparameterisasi A05, `take: 50`, Zod `max(50)`)
+  - `PATCH / DELETE /api/v1/items/[id]` (kepemilikan ketat *strict ownership* A01 + `z.strictObject`)
+  - `POST /api/v1/check-url` (verifikasi keamanan URL & DNS/DNSSEC *live* melalui Cloudflare DoH + proteksi SSRF)
+  - `GET /api/v1/audit/ringkasan` (ringkasan statistik agregat sistem khusus peran `AUDITOR`)
+  - `GET /api/v1/cuaca` (integrasi Open-Meteo dengan `Cache-Control: no-store`)
+- **Integrasi Layanan Eksternal Relevan**:
+  - **Cloudflare DNS-over-HTTPS (`lib/eksternal/reputasi-url.ts`)** terhubung ke halaman `/check-url` dengan indikator *loading*, tampilan status DNS & DNSSEC, timeout 3 detik, dan *graceful fallback* ke pemeriksaan lokal saat layanan gagal.
+  - **Open-Meteo (`lib/eksternal/cuaca.ts`)** terhubung ke `components/KartuCuaca.tsx` di dalam `<Suspense>`.
+- **Autentikasi, RBAC 2 Peran, dan Kontrol Kepemilikan (IDOR Prevention)**:
+  - **`better-auth` `1.7.30`** dengan sesi *stateful* PostgreSQL, `scrypt` hashing, batas panjang kata sandi **8–128 karakter (NIST SP 800-63B)**, `rateLimit`, dan `nextCookies()`.
+  - **RBAC 2 Peran (`USER` & `AUDITOR`)**: `role` dikelola penuh di server (`input: false`). Peran `AUDITOR` dapat mengakses `/api/v1/audit/ringkasan` dan `/users`, tetapi **tetap tidak dapat** mengakses/mengubah `VaultItem` milik pengguna lain.
+  - **Logging Keamanan Terstruktur**: `lib/log-keamanan.ts` (`catatKejadian`) tanpa kebocoran kata sandi, hash, maupun token.
+- **Dokumentasi Kontrak & Keamanan**:
+  - Spesifikasi OpenAPI 3.1: `docs/api/openapi.yaml` (tervalidasi `@redocly/cli lint`).
+  - Dokumentasi Keamanan & OWASP Top 10:2025: `docs/keamanan.md`.
 
-Penggunaan Server Component pada layout utama membantu memisahkan pengaturan dasar aplikasi dari komponen yang memerlukan interaksi di browser.
+---
 
-### 2. Client Components
+## Arsitektur Aplikasi (Server vs Client Components)
 
-Client Components digunakan ketika komponen memerlukan interaksi pengguna, state, event handler, atau API browser. Komponen ini ditandai dengan direktif `"use client"`.
+- **Server Components & Lapis Server (`server-only`)**:
+  - `app/layout.tsx`, `app/dasbor/page.tsx`, `app/(app)/users/page.tsx`, `components/KartuCuaca.tsx`.
+  - Lapis data & keamanan: `lib/dal.ts`, `lib/layanan/item.ts`, `lib/layanan/users.ts`, `lib/eksternal/reputasi-url.ts`, `lib/eksternal/cuaca.ts`, `lib/log-keamanan.ts`.
+- **Client Components**:
+  - `app/(app)/page.tsx`, `app/(app)/vault/page.tsx`, `app/(app)/check-url/page.tsx`, `app/(app)/history/page.tsx`, `app/(app)/settings/page.tsx`, `components/AppShell.tsx`, `app/(auth)/masuk/formmasuk.tsx`, `app/(auth)/daftar/formdaftar.tsx`, `app/error.tsx`.
 
-Beberapa contoh penggunaannya dalam proyek Veylora adalah:
+---
 
-* **Halaman Beranda — `app/(app)/page.tsx`**
-  Menggunakan Client Component karena memerlukan `useState` untuk mengelola state, `useEffect` untuk membaca data dari `localStorage` dan memasang event listener, serta `usePathname` untuk mengetahui URL aktif. Halaman ini juga memiliki event handler untuk interaksi tombol dan input pencarian.
+## Konfigurasi Environment Variables
 
-* **AppShell — `components/AppShell.tsx`**
-  Menggunakan Client Component karena memakai `usePathname` untuk mengetahui rute yang sedang dibuka dan menyesuaikan tampilan navigasi.
+Salin `.env.example` menjadi `.env` / `.env.local` (jangan pernah meng-commit nilai rahasia ke Git):
 
-* **Halaman Pengujian Dynamic Route — `app/(app)/uji-dynamic-route/page.tsx`**
-  Menggunakan Client Component karena memakai `useState` untuk mengelola input dan pesan validasi, serta `useRouter` untuk melakukan navigasi ke halaman detail berdasarkan ID yang dimasukkan.
+```env
+DATABASE_URL=
+CUACA_API_URL=
+CUACA_API_KEY=
+URL_CHECK_API_URL=
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=
+```
 
-* **Template — `app/template.tsx`**
-  Menggunakan Client Component karena memiliki direktif `"use client"` dan `useEffect`. Hook tersebut digunakan untuk mencatat pesan ke console ketika template dipasang kembali.
+Untuk pengujian otomatis terpisah, siapkan `.env.test` yang mengarah ke basis data uji `produk_test`.
 
-* **Error Boundary — `app/error.tsx`**
-  Menggunakan Client Component karena membutuhkan `useEffect` untuk mencatat error dan event handler pada tombol yang memanggil fungsi `reset()`.
+---
 
-### 3. Alasan Pembagian Komponen
+## Cara Menjalankan & Menguji
 
-Pembagian Server dan Client Components dilakukan berdasarkan kebutuhan teknis masing-masing komponen.
+```powershell
+# 1. Instal dependensi & generate Prisma Client
+npm install
+npx prisma generate
 
-Server Component digunakan pada bagian yang tidak memerlukan interaksi langsung dari browser. Sebaliknya, Client Component digunakan ketika komponen membutuhkan state, hook React, event handler, navigasi interaktif, atau API browser.
+# 2. Jalankan migrasi pada basis data uji
+npm run db:test
 
-Dengan pembagian ini, penggunaan fitur interaktif dapat difokuskan pada bagian yang membutuhkannya, sementara komponen dasar aplikasi tetap menggunakan Server Component jika sesuai.
+# 3. Jalankan aplikasi (development)
+npm run dev
 
-Perlu diperhatikan bahwa Client Component tidak berarti seluruh proses rendering hanya dilakukan di browser. Next.js tetap dapat melakukan pre-rendering HTML di server, sedangkan fitur interaktifnya berjalan di sisi klien.
-
-## Autentikasi (Modul 10)
-
-Proyek Veylora menggunakan **`better-auth` versi `1.7.30`** dengan adapter Prisma PostgreSQL (`prismaAdapter`), autentikasi `emailAndPassword` (`minPasswordLength: 8`, `maxPasswordLength: 128`) tanpa peran admin, `rateLimit` bawaan, sesi tersimpan di basis data, dan plugin `nextCookies()` yang disesuaikan dengan standar **NIST SP 800-63B**.
-
+# 4. Jalankan pemeriksaan tipe, lint, OpenAPI, dan seluruh pengujian Vitest
+npx tsc --noEmit
+npm run lint
+npx @redocly/cli lint docs/api/openapi.yaml
+npm run test:run
+```

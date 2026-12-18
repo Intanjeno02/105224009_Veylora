@@ -1,8 +1,34 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { daftarUsersPublik } from "@/lib/layanan/users";
+import { ambilSesi, memilikiPeran } from "@/lib/dal";
 import KartuCuaca from "@/components/KartuCuaca";
 
 async function DaftarPenggunaTercache() {
+  const pengguna = await ambilSesi();
+  if (!memilikiPeran(pengguna, ["AUDITOR"])) {
+    return (
+      <section
+        role="alert"
+        className="rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm"
+      >
+        <h2 className="text-lg font-bold text-rose-700">
+          Akses Ditolak (403 Forbidden)
+        </h2>
+        <p className="mt-2 text-sm text-purple-900/70">
+          Halaman Daftar Pengguna hanya dapat diakses oleh akun dengan peran{" "}
+          <strong>AUDITOR</strong>.
+        </p>
+        <Link
+          href="/"
+          className="mt-5 inline-block rounded-xl bg-purple-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-800"
+        >
+          Kembali ke Beranda
+        </Link>
+      </section>
+    );
+  }
+
   const { items, diambilPada } = await daftarUsersPublik();
   const waktuWib = new Date(diambilPada).toLocaleTimeString("id-ID", {
     timeZone: "Asia/Jakarta",

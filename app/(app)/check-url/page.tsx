@@ -4,11 +4,23 @@ import { useState } from "react";
 import { addScanHistory } from "@/lib/history-storage";
 import { checkUrlSchema } from "@/lib/schemas/check-url-schema";
 
+type DomainVerification = {
+  domain: string;
+  statusDns: "AKTIF" | "TIDAK_DITEMUKAN" | "GALAT_DNS";
+  kodeDns: number;
+  dnssecValid: boolean;
+  jumlahRecord: number;
+  sumber: string;
+  diperiksaPada: string;
+};
+
 type ScanResult = {
   url: string;
   status: "Perlu Diperiksa" | "Mencurigakan";
   reasons: string[];
   checkedAt: string;
+  verifikasiDomain?: DomainVerification | null;
+  catatanLayanan?: string;
 };
 
 function analyzeUrl(url: string): ScanResult {
@@ -69,45 +81,102 @@ export default function CheckUrlPage() {
   const [error, setError] = useState("");
   const [isChecking, setIsChecking] = useState(false);
 
-function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-  event.preventDefault();
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
 
-  setError("");
-  setResult(null);
+    setError("");
+    setResult(null);
 
-  const validation = checkUrlSchema.safeParse(url);
+    const validation = checkUrlSchema.safeParse(url);
 
-  if (!validation.success) {
-    setError(validation.error.issues[0]?.message ?? "URL tidak valid.");
-    return;
-  }
+    if (!validation.success) {
+      setError(validation.error.issues[0]?.message ?? "URL tidak valid.");
+      return;
+    }
 
-  const parsedUrl = new URL(validation.data);
+    const parsedUrl = new URL(validation.data);
+    setIsChecking(true);
 
-  setIsChecking(true);
-
-  // Simulasi pemeriksaan lokal, bukan pemindaian keamanan sungguhan.
-  window.setTimeout(() => {
     try {
-      const scanResult = analyzeUrl(parsedUrl.href);
-
-      // Simpan hasil pemeriksaan ke riwayat browser.
-      addScanHistory({
-        url: scanResult.url,
-        status: scanResult.status,
-        reasons: scanResult.reasons,
-        checkedAt: scanResult.checkedAt,
+      const response = await fetch("/api/v1/check-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: parsedUrl.href }),
       });
 
-      // Tampilkan hasil pemeriksaan.
-      setResult(scanResult);
+      if (response.ok) {
+        const payload = (await response.json()) as {
+          data: {
+            url: string;
+            status: "Perlu Diperiksa" | "Mencurigakan";
+            alasan: string[];
+            verifikasiDomain: DomainVerification;
+          };
+        };
+
+        const scanResult: ScanResult = {
+          url: payload.data.url,
+          status: payload.data.status,
+          reasons: payload.data.alasan,
+          checkedAt: payload.data.verifikasiDomain.diperiksaPada,
+          verifikasiDomain: payload.data.verifikasiDomain,
+        };
+
+        addScanHistory({
+          url: scanResult.url,
+          status: scanResult.status,
+          reasons: scanResult.reasons,
+          checkedAt: scanResult.checkedAt,
+        });
+        setResult(scanResult);
+        return;
+      }
+
+      const problem = (await response.json().catch(() => null)) as {
+        detail?: string;
+      } | null;
+
+      if (response.status === 422 || response.status === 400) {
+        setError(problem?.detail ?? "URL tidak valid atau tidak diizinkan.");
+        return;
+      }
+
+      // Graceful fallback ke analisis heuristik lokal bila 503 / 401
+      const fallbackResult: ScanResult = {
+        ...analyzeUrl(parsedUrl.href),
+        verifikasiDomain: null,
+        catatanLayanan:
+          response.status === 401
+            ? "Masuk terlebih dahulu untuk mengaktifkan verifikasi DNS eksternal. Menampilkan hasil pemeriksaan lokal."
+            : (problem?.detail ??
+              "Layanan verifikasi domain eksternal sedang tidak dapat dihubungi. Menampilkan hasil pemeriksaan lokal."),
+      };
+
+      addScanHistory({
+        url: fallbackResult.url,
+        status: fallbackResult.status,
+        reasons: fallbackResult.reasons,
+        checkedAt: fallbackResult.checkedAt,
+      });
+      setResult(fallbackResult);
     } catch {
-      setError("URL tidak dapat diproses atau gagal disimpan.");
+      const fallbackResult: ScanResult = {
+        ...analyzeUrl(parsedUrl.href),
+        verifikasiDomain: null,
+        catatanLayanan:
+          "Koneksi ke layanan verifikasi eksternal terputus. Menampilkan hasil pemeriksaan lokal.",
+      };
+      addScanHistory({
+        url: fallbackResult.url,
+        status: fallbackResult.status,
+        reasons: fallbackResult.reasons,
+        checkedAt: fallbackResult.checkedAt,
+      });
+      setResult(fallbackResult);
     } finally {
       setIsChecking(false);
     }
-  }, 500);
-}
+  }
 
   function resetForm() {
     setUrl("");
@@ -268,6 +337,41 @@ function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
                   {result.status}
                 </span>
               </div>
+
+              {result.catatanLayanan && (
+                <p
+                  role="status"
+                  className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800"
+                >
+                  {result.catatanLayanan}
+                </p>
+              )}
+
+              {result.verifikasiDomain && (
+                <div className="mt-4 rounded-xl border border-purple-200 bg-white p-4 text-xs text-purple-950">
+                  <p className="font-semibold text-purple-900">
+                    Verifikasi Domain Eksternal ({result.verifikasiDomain.sumber})
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-3 text-purple-900/80">
+                    <span>
+                      Status DNS:{" "}
+                      <strong>{result.verifikasiDomain.statusDns}</strong>
+                    </span>
+                    <span>
+                      DNSSEC:{" "}
+                      <strong>
+                        {result.verifikasiDomain.dnssecValid
+                          ? "Terverifikasi"
+                          : "Tidak aktif"}
+                      </strong>
+                    </span>
+                    <span>
+                      Record A:{" "}
+                      <strong>{result.verifikasiDomain.jumlahRecord}</strong>
+                    </span>
+                  </div>
+                </div>
+              )}
 
               <div className="mt-6">
                 <h3 className="font-bold text-purple-950">

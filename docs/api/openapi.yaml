@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Veylora RESTful API
-  version: 1.0.0
+  version: 0.3.0
   description: >-
-    Spesifikasi RESTful API v1 untuk proyek Veylora (Praktikum PAW Modul 8)
+    Spesifikasi RESTful API v1 untuk proyek Veylora (Milestone 3 / v0.3)
     menggunakan Next.js App Router Route Handlers, Prisma ORM, validasi Zod v4,
-    dan respons galat Problem Details (RFC 9457).
+    RBAC 2 peran (USER & AUDITOR), layanan eksternal (Open-Meteo & Cloudflare DoH),
+    serta respons galat Problem Details (RFC 9457).
   license:
     name: MIT
     identifier: MIT
@@ -18,7 +19,145 @@ tags:
     description: Operasi manajemen pengguna (User) dan relasi pengaturannya (UserSettings).
   - name: Cuaca
     description: Konsumsi layanan eksternal cuaca (Open-Meteo).
+  - name: Items
+    description: Operasi item brankas pribadi dengan aturan kepemilikan ketat (IDOR prevention).
+  - name: CheckUrl
+    description: Pemeriksaan keamanan URL dan verifikasi domain eksternal (Cloudflare DoH).
+  - name: Audit
+    description: Endpoint audit agregat sistem khusus peran AUDITOR (RBAC).
 paths:
+  /audit/ringkasan:
+    get:
+      tags:
+        - Audit
+      summary: Mengambil ringkasan audit keamanan sistem (khusus AUDITOR)
+      description: >-
+        Mengembalikan statistik agregat non-sensitif sistem (jumlah pengguna,
+        jumlah item brankas, dan pengguna notifikasi aktif) tanpa membocorkan
+        kredensial atau isi brankas pribadi. Wajib sesi dengan peran AUDITOR.
+      operationId: getAuditSummary
+      responses:
+        "200":
+          $ref: "#/components/responses/AuditSummaryResponse"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+  /check-url:
+    post:
+      tags:
+        - CheckUrl
+      summary: Memeriksa indikator keamanan URL dan verifikasi DNS domain
+      description: >-
+        Memvalidasi URL (menolak host privat/SSRF), menjalankan pemeriksaan
+        indikator phishing dasar, dan memverifikasi status DNS/DNSSEC domain
+        melalui layanan eksternal Cloudflare DNS-over-HTTPS.
+      operationId: checkUrlSecurity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckUrlRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/CheckUrlResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+  /items:
+    get:
+      tags:
+        - Items
+      summary: Mencari daftar item brankas milik pengguna aktif
+      description: >-
+        Mengambil dan mencari item milik sesi aktif menggunakan Prisma query
+        builder terparameterisasi (maksimal 50 baris) terkunci pada pemilikId.
+      operationId: listOwnedItems
+      parameters:
+        - name: q
+          in: query
+          description: Kata kunci pencarian nama layanan (maksimal 50 karakter).
+          required: false
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        "200":
+          $ref: "#/components/responses/ItemListResponse"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+  /items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID unik item brankas.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[a-zA-Z0-9_-]+$"
+    patch:
+      tags:
+        - Items
+      summary: Memperbarui item brankas milik pengguna aktif
+      description: >-
+        Memperbarui sebagian field item milik sesi aktif (z.strictObject).
+        Percobaan lintas pemilik (IDOR) mengembalikan 404 Not Found dan dicatat
+        ke log keamanan.
+      operationId: updateOwnedItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchItemRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/ItemDetailResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
+    delete:
+      tags:
+        - Items
+      summary: Menghapus item brankas milik pengguna aktif
+      description: >-
+        Menghapus item secara atomik berdasarkan id dan pemilikId sesi aktif.
+        Mengembalikan 404 bila tidak ditemukan atau milik pengguna lain.
+      operationId: deleteOwnedItem
+      responses:
+        "204":
+          description: Item berhasil dihapus tanpa body respons.
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerProblem"
   /cuaca:
     get:
       tags:
@@ -365,6 +504,145 @@ components:
         waktu:
           type: string
           example: "2026-10-16T15:30"
+    VaultItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - username
+        - url
+        - category
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        username:
+          type: string
+        email:
+          type:
+            - string
+            - "null"
+        url:
+          type: string
+        category:
+          type: string
+        pemilikId:
+          type:
+            - string
+            - "null"
+        updatedAt:
+          type: string
+          format: date-time
+    PatchItemRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        username:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type:
+            - string
+            - "null"
+          format: email
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+        category:
+          type: string
+          minLength: 1
+          maxLength: 50
+    CheckUrlRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          example: "https://github.com"
+    CheckUrlResult:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+        - domain
+        - status
+        - alasan
+        - verifikasiDomain
+      properties:
+        url:
+          type: string
+        domain:
+          type: string
+        status:
+          type: string
+          enum:
+            - Perlu Diperiksa
+            - Mencurigakan
+        alasan:
+          type: array
+          items:
+            type: string
+        verifikasiDomain:
+          type: object
+          required:
+            - domain
+            - statusDns
+            - kodeDns
+            - dnssecValid
+            - jumlahRecord
+            - sumber
+            - diperiksaPada
+          properties:
+            domain:
+              type: string
+            statusDns:
+              type: string
+              enum:
+                - AKTIF
+                - TIDAK_DITEMUKAN
+                - GALAT_DNS
+            kodeDns:
+              type: integer
+            dnssecValid:
+              type: boolean
+            jumlahRecord:
+              type: integer
+            sumber:
+              type: string
+            diperiksaPada:
+              type: string
+              format: date-time
+    AuditSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - totalPengguna
+        - totalVaultItem
+        - penggunaNotifikasiAktif
+        - diambilPada
+      properties:
+        totalPengguna:
+          type: integer
+        totalVaultItem:
+          type: integer
+        penggunaNotifikasiAktif:
+          type: integer
+        diambilPada:
+          type: string
+          format: date-time
   responses:
     UserListResponse:
       description: Daftar pengguna berhasil diambil.
@@ -439,6 +717,64 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/ProblemDetails"
+    UnauthorizedProblem:
+      description: Permintaan tidak memiliki sesi autentikasi valid (401 Unauthorized).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ForbiddenProblem:
+      description: Peran pengguna tidak memiliki izin akses (403 Forbidden).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ItemListResponse:
+      description: Daftar item brankas milik pengguna aktif berhasil diambil.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VaultItem"
+    ItemDetailResponse:
+      description: Detail item brankas berhasil diperbarui.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: "#/components/schemas/VaultItem"
+    CheckUrlResponse:
+      description: Hasil pemeriksaan keamanan URL dan verifikasi domain eksternal.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: "#/components/schemas/CheckUrlResult"
+    AuditSummaryResponse:
+      description: Ringkasan audit agregat sistem (khusus AUDITOR).
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: "#/components/schemas/AuditSummary"
     ConflictProblem:
       description: Terjadi konflik data unik atau relasi (409 Conflict).
       content:
