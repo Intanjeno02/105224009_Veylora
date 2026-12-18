@@ -24,6 +24,7 @@
   - Spesifikasi OpenAPI 3.1: `docs/api/openapi.yaml` (tervalidasi `@redocly/cli lint`).
   - Dokumentasi Keamanan & OWASP Top 10:2025: `docs/keamanan.md`.
   - Keamanan Jaringan, Data, Backup & Respons Insiden (`sec-0.3`): `docs/keamanan/sec-0.3-jaringan-dan-data.md`, `docs/keamanan/sec-0.3-deteksi-dan-respons.md`, `infra/`, `scripts/uji-backup-restore.ps1`, dan `scripts/demo-deteksi-insiden.ts`.
+  - **Kriptografi Kunci Publik & Manajemen Kunci (`kripto-v0.3`)**: Ed25519 (RFC 8032) di `lib/kripto/`, endpoint `/api/v1/kripto/*` (`kunci-publik`, `tanda-tangan`, `verifikasi`, `rotasi`), rancangan & diagram alur di `docs/kriptografi/rancangan-kunci-publik.md`, perbandingan alternatif & benchmark di `KEPUTUSAN.md`, serta `AI_LOG.md`.
 
 ---
 
