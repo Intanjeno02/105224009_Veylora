@@ -3,6 +3,7 @@ import Link from "next/link";
 import { sesiWajib } from "@/lib/dal";
 import { daftarItemMilik } from "@/lib/layanan/item";
 import TombolKeluar from "@/components/TombolKeluar";
+import FormTambahItem from "./form-tambah-item";
 
 async function KontenDasbor() {
   const pengguna = await sesiWajib();
@@ -20,6 +21,8 @@ async function KontenDasbor() {
           Total item milik Anda: {items.length}
         </p>
       </div>
+
+      <FormTambahItem />
 
       {items.length === 0 ? (
         <div className="rounded-2xl border border-purple-100 bg-white p-8 text-center shadow-sm">

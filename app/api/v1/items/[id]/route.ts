@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { ambilSesi } from "@/lib/dal";
-import { hapusItemMilik } from "@/lib/layanan/item";
+import { ambilItemMilik, hapusItemMilik } from "@/lib/layanan/item";
 import { catatKejadian } from "@/lib/log-keamanan";
 import prisma from "@/lib/prisma";
 import {
@@ -61,6 +61,52 @@ const patchItemBodySchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: "Minimal satu field harus diisi untuk pembaruan.",
   });
+
+/**
+ * GET /api/v1/items/[id]
+ * Mengambil detail satu VaultItem milik pengguna aktif (IDOR prevention -> 404).
+ */
+export async function GET(_request: Request, context: RouteContext) {
+  const resolvedParams = await context.params;
+  const instance = `/api/v1/items/${resolvedParams?.id ?? ""}`;
+
+  try {
+    const pengguna = await ambilSesi();
+    if (!pengguna) {
+      return problemResponse({
+        type: "https://veylora.local/problems/unauthorized",
+        title: "Unauthorized",
+        status: 401,
+        detail: "Autentikasi diperlukan untuk membaca detail item.",
+        instance,
+      });
+    }
+
+    const parsedId = await parseRouteId(
+      Promise.resolve(resolvedParams),
+      itemIdParamSchema,
+      instance
+    );
+    if (!parsedId.ok) {
+      return parsedId.response;
+    }
+
+    const item = await ambilItemMilik(pengguna, parsedId.id);
+    if (!item) {
+      catatKejadian("akses_ditolak", {
+        userId: pengguna.id,
+        itemId: parsedId.id,
+        rute: "GET /api/v1/items/[id]",
+      });
+      return notFoundProblem("Item tidak ditemukan.", instance);
+    }
+
+    return NextResponse.json({ data: item }, { status: 200 });
+  } catch (error) {
+    console.error(`GET ${instance} error:`, error);
+    return internalServerProblem("Gagal mengambil detail item.", instance);
+  }
+}
 
 /**
  * PATCH /api/v1/items/[id]

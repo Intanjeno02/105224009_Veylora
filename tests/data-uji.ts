@@ -5,8 +5,13 @@ import prisma from "@/lib/prisma";
  * A (pemilik item) dan B (pengguna lain untuk skenario IDOR).
  */
 export async function siapkanDataKepemilikan() {
-  if (!process.env.DATABASE_URL?.includes("produk_test")) {
-    throw new Error("siapkanDataKepemilikan hanya boleh dijalankan di produk_test.");
+  if (
+    !process.env.DATABASE_URL?.includes("produk_test") &&
+    !process.env.DATABASE_URL?.includes("_uji")
+  ) {
+    throw new Error(
+      "siapkanDataKepemilikan hanya boleh dijalankan di basis data uji (produk_test / *_uji)."
+    );
   }
 
   await prisma.vaultItem.deleteMany();

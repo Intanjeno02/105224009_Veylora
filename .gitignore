@@ -33,6 +33,14 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
+!.env.test.example
+
+# pengujian & artefak modul 12
+coverage/
+.vitest/
+test-results/
+playwright-report/
+playwright/.auth/
 
 # vercel
 .vercel

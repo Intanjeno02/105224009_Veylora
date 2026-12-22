@@ -19,8 +19,13 @@ describe("Route Handler /api/v1/users/[id] & settings", () => {
   });
 
   beforeEach(async () => {
-    if (!process.env.DATABASE_URL?.includes("produk_test")) {
-      throw new Error("DATABASE_URL uji harus mengarah ke produk_test.");
+    if (
+      !process.env.DATABASE_URL?.includes("produk_test") &&
+      !process.env.DATABASE_URL?.includes("_uji")
+    ) {
+      throw new Error(
+        "DATABASE_URL uji harus mengarah ke basis data uji (produk_test / *_uji)."
+      );
     }
     vi.clearAllMocks();
     await prisma.user.deleteMany();

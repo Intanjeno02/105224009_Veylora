@@ -36,6 +36,20 @@ export async function daftarItemMilik(p: PenggunaSesi) {
 }
 
 /**
+ * Mengambil satu VaultItem berdasarkan id hanya jika dimiliki oleh pengguna aktif (pemilikId: p.id).
+ * Mengembalikan null bila item tidak ada atau milik pengguna lain.
+ */
+export async function ambilItemMilik(p: PenggunaSesi, id: string) {
+  return prisma.vaultItem.findFirst({
+    where: {
+      id,
+      pemilikId: p.id,
+    },
+    select: vaultItemSafeSelect,
+  });
+}
+
+/**
  * Pencarian aman VaultItem milik pengguna aktif menggunakan query builder Prisma
  * (terparameterisasi otomatis, bebas SQL Injection, dan terkunci pada pemilikId).
  */
